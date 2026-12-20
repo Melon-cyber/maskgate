@@ -10,7 +10,7 @@
 ## Передача
 - Кому: ChatGPT (Астра 6.3)
 - Задача: 0001 MaskGate — движки `scanner` и `exploit_lab`, размер L
-- Ветка: `agent/chatgpt/0001-maskgate-core` от `agent/claude/0001-maskgate` (коммит 868d464), в отдельном `git worktree`, чтобы не мешать Claude
+- Ветка: `agent/chatgpt/0001-maskgate-core` от `agent/claude/0001-maskgate` (коммит 129f6f2), в отдельном `git worktree`, чтобы не мешать Claude
 - Прочитать: `AGENTS.md`, `docs/specs/0001-maskgate-mvp.md` (разделы 3–5), `docs/adr/0003-engine-contracts.md`,
   `src/shared/contracts/*` (начать с `engines.ts`), `src/shared/presets/index.ts`, `src/app/api/_lib/lab.ts`
 - Сделать:
@@ -22,7 +22,7 @@
        `UNVERIFIED_NETWORK` без `CRITICAL` (AC-2).
      - `core/rls_sql.ts`: `USING (true)`, таблица без `ENABLE ROW LEVEL SECURITY`, SQL из шаблонной строки, N+1; файл, строка и OWASP (AC-3).
      - `core/scoring.ts`: `BLOCK` при любой `CRITICAL`, причины понятными английскими фразами — их показывает UI.
-     - Весь скан укладывается в 5 секунд: на аудит репозитория по AC-7 есть 15, из них до 5 уходит на GitHub и до 8 на одну попытку Gemini.
+     - Весь скан укладывается в 4 секунды: на аудит репозитория по AC-7 есть 15, из них до 4 уходит на GitHub и до 6 на Gemini.
   2. **`src/modules/exploit_lab/`** — заменить заглушку, экспорт `exploitLab: ExploitLab` с `engine: "live"`.
      - `handleInvoice`: 401 без токена; Bob к `inv_alice_01` — 200 с данными Alice в `vulnerable` и 403 в `patched`; Alice к своему — 200 в обоих.
      - `attack` и `verifyPatch` шлют один и тот же запрос через `deps.send`; отличается только `?lab=patched`. Статус берётся из настоящего

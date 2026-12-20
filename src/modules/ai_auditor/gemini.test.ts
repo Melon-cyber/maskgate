@@ -70,6 +70,17 @@ describe("generateJson", () => {
     expect(await generateJson(deps(fake.fetch), request)).toEqual({ ok: false, reason: "empty" });
   });
 
+  it("shares one deadline between all models", async () => {
+    const signals: unknown[] = [];
+    const impl: typeof fetch = (_input, init) => {
+      signals.push(init?.signal);
+      return Promise.resolve(status(429));
+    };
+    await generateJson(deps(impl), request);
+    expect(signals).toHaveLength(2);
+    expect(signals[0]).toBe(signals[1]);
+  });
+
   it("skips thought parts", async () => {
     const body = {
       candidates: [{ content: { parts: [{ text: "hmm", thought: true }, { text: "{}" }] } }],

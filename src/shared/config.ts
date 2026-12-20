@@ -14,7 +14,7 @@ export type Settings = Readonly<{
 // Имена моделей сверены по документации Google 2026-12-20; при устаревании — задать через env.
 export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 export const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite";
-export const DEFAULT_AI_TIMEOUT_MS = 8_000;
+export const DEFAULT_AI_TIMEOUT_MS = 6_000;
 
 const nonEmpty = (value: string | undefined): string | undefined =>
   value !== undefined && value.trim() !== "" ? value.trim() : undefined;

@@ -52,9 +52,9 @@ export function aiClientFor(request: Request): LlmClient | undefined {
   );
 }
 
-/** AC-7: весь аудит репозитория < 15 с, поэтому на чтение — не больше 5. */
+/** AC-7: весь аудит репозитория < 15 с, бюджет: GitHub 4 + сканер 4 + Gemini 6. */
 export const githubDeps = (): GithubDeps => ({
   fetch,
-  timeoutMs: 5_000,
+  timeoutMs: 4_000,
   token: loadSettings(process.env).githubToken,
 });

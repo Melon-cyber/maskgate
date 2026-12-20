@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/*
+ * Палитра «пост на переезде»: холодный бетон, петрольные чернила и шлагбаум.
+ * Красный и зелёный заняты вердиктом и больше нигде не используются.
+ */
+@theme {
+  --color-concrete: #dfe7ea;
+  --color-sheet: #f6f9fa;
+  --color-ink: #12303b;
+  --color-muted: #49626c;
+  --color-rule: #bccacf;
+  --color-stop: #b3261e;
+  --color-go: #17694a;
+  --color-warn: #7a5200;
+  --color-console: #0f2a34;
+  --color-console-text: #d9e8ec;
+  --font-sans: var(--font-overpass), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-overpass-mono), ui-monospace, monospace;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-concrete);
+  color: var(--color-ink);
+}
+
+button,
+summary,
+input,
+textarea {
+  touch-action: manipulation;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* Единственная заметная анимация: стрела поднимается, когда код разрешает SHIP. */
+.barrier-arm {
+  transform-origin: 28px 92px;
+  transition: transform 700ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

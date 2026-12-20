@@ -1,83 +1,78 @@
 # maskgate — инструкция для агентов
 
 Коротко и по делу. Полный свод правил — `knowledge/dev-principles.md` в базе Claude-Workspace.
+Спека MVP — `docs/specs/0001-maskgate-mvp.md`, исследование — `docs/research/0001-ai-code-security.md`.
 
 ## Назначение
-<Одна-две строки: что делает система и для кого.>
+MaskGate — шлюз безопасности для AI-кода: сканер маскирует секреты и находит дыры, Gemini предлагает план атаки
+по маскированному коду, а лаборатория настоящим запросом доказывает взлом и затем проверяет патч.
+ForgeHacks December 2026, трек AI + Cybersecurity.
 
 ## Стек
-Node.js 24+ (TypeScript запускается без сборки — снятие типов), TypeScript strict, Zod v4 (контракты),
-`node:sqlite` (стенд и тесты), npm (lockfile `package-lock.json`).
-Проверки: prettier, eslint (typescript-eslint strict, security, functional для ядра), tsc, dependency-cruiser, vitest.
+Node.js 24+, TypeScript 6 strict, Next.js 16 (App Router), React 19, Tailwind CSS v4, Zod v4, Vitest 5; деплой — Vercel Hobby.
+БД и логина нет, отправленный код не хранится. CLI запускается через `tsx`.
 
 ## Карта папок
 ```
 src/
-  main.ts                      точка сборки: env → зависимости → модули
-  shared/                      общее без бизнес-логики (config, errors); модули НЕ импортирует
-  modules/<модуль>/
-    index.ts                   ЕДИНСТВЕННЫЙ публичный интерфейс модуля
-    db.ts                      схема таблиц модуля (префикс <модуль>_)
-    features/<срез>/
-      schema.ts                контракт: Zod strictObject().readonly()
-      core.ts                  чистое ядро: Readonly-типы, без let/мутаций/IO/времени
-      repo.ts                  запросы к БД своего модуля
-      handler.ts               оболочка: parse(input) → core → repo; зависимости в deps
-      <срез>.test.ts           тесты ядра + тест оболочки на SQLite in-memory
-tests/integration/             сквозные тесты точки сборки
-scripts/                       check.mjs (единая проверка), check-file-size.mjs
-.dependency-cruiser.cjs        fitness functions границ модулей
-docs/adr/                      решения (ADR)
+  app/                         Next.js: страница, UI (gate/), роуты api/** (тонкая оболочка)
+    api/_lib/                  deps (env → клиенты, server-only), http (readJson, 64 КиБ), rate-limit, scan, lab
+  cli/                         maskgate scan <dir> [--json]
+  shared/                      общее без бизнес-логики; модули, app и cli НЕ импортирует
+    contracts/                 Zod-контракты; engines.ts — сигнатуры движков ChatGPT (ADR 0003)
+    presets/                   3 примера: Vibe-coded SaaS, Slopsquatted app, Clean app
+    file-selection.ts          какие файлы проверять (одни правила для GitHub и CLI)
+  modules/<модуль>/            index.ts — ЕДИНСТВЕННЫЙ вход; core/ — чистое ядро; adapters/ — сеть
+    scanner/                   маскировка, детекторы, реестры, вердикт (ChatGPT; сейчас // STUB)
+    exploit_lab/               VibeInvoices и Exploit Runner (ChatGPT; сейчас // STUB)
+    ai_auditor/                план атаки: Gemini или fallback (Claude)
+    github_ingest/             чтение публичного репозитория, защита от SSRF (Claude)
+tests/                         сценарные, регрессионные и security-тесты (ChatGPT); юнит-тесты — рядом с кодом
+docs/                          specs, research, adr, qa, audits, ui
 ```
-Импорты — относительные, с расширением `.ts`; `enum` и `namespace` запрещены (`erasableSyntaxOnly`).
+Импорты — через алиас `@/` без расширения; `enum` и `namespace` запрещены.
 
 ## Команды
 ```powershell
-npm install                               # зависимости по package-lock.json
-npm run check                             # ЕДИНАЯ проверка (Definition of Done)
-npm run check:fix                         # сначала prettier --write и eslint --fix
-npm start                                 # запуск (подхватит локальный .env, если он есть)
-node --env-file=C:\Users\super\.secrets\maskgate.env src/main.ts   # запуск с секретами
+npm install                  # зависимости по package-lock.json
+npm run check                # ЕДИНАЯ проверка, 7 этапов (Definition of Done)
+npm run check:fix            # сначала prettier --write и eslint --fix
+npm run dev                  # http://localhost:3000, ключи из .env.local (он в .gitignore)
+npm run build                # продакшен-сборка, как на Vercel
+npm run cli -- scan . --json # код выхода: 0 SHIP, 1 BLOCK, 2 ошибка
 ```
 `package.json → overrides` закрывает уязвимость `deepmerge-ts` в `eslint-plugin-functional`; убрать, когда плагин обновит зависимость.
 
-Postgres-фичи в проде → интеграционные тесты через `compose.test.yml` (Docker) и ADR.
-
 ## Архитектура (обязательно)
-- **Модули** — `modules/<модуль>/`. Соседи импортируют модуль **только** через его публичный интерфейс
-  (см. «Карта папок»). В `features/`, `db`, `core` чужого модуля не лезть.
-- **Данные модуля** — только его таблицы (префикс `<модуль>_` в SQLite / своя схема в Postgres). Чужие таблицы не читать.
-- **Срез** = одна фича = одна папка `features/<глагол_существительное>/`: `schema` (контракт), `core` (чистое ядро),
-  `repo` (БД), `handler` (оболочка), тест.
-- **Ядро** — чистые функции и иммутабельные структуры: без IO, сети, БД, логов, времени и случайных чисел
-  (`now`, id, `rng` — аргументами).
-- **`shared/`** — только общее без бизнес-логики; не импортирует ни один модуль.
-- Зависимости — явно, аргументами. Без DI-контейнеров и глобального состояния.
-- Секреты и настройки — **только из переменных окружения**. Пути к файлам секретов в коде не писать.
+- Модули видят друг друга, а `app/` и `cli/` видят модули **только** через `index.ts`.
+- **Ядро** (`core/`): без IO, сети, `process`, времени, случайности, `let` и мутаций. Из npm — только `zod`.
+- **Секреты:** в `ai_auditor` идут только `ScanReport.maskedFiles`. Перед вызовом Gemini работает независимая проверка
+  `core/secret-guard.ts`. Исходное значение секрета не попадает в ответы API, логи и находки.
+- **Вердикт SHIP/BLOCK и факты задаёт только код.** Ответ модели проходит Zod и `core/parse.ts`; слова о вердикте отбрасываются.
+- **SSRF:** из URL берём только owner и repo, адреса запросов строит код, редиректы запрещены.
+- **Роуты** тонкие: лимит запросов → `readJson(request, Schema)` → функция модуля → JSON. Ключи — только в `deps.ts`.
+- Лаборатория не хранит состояние на сервере: режим задаёт параметр `?lab=patched`.
 
 ## Definition of Done
-1. `check` зелёный (команда — в разделе «Команды»).
-2. У каждой новой функции ядра — юнит-тест; у оболочки — интеграционный тест на стенде.
-3. Архитектурное решение → ADR в `docs/adr/` (шаблон `0000-template.md`).
-4. Файл не длиннее 300 строк (с 400 — ошибка); длиннее — разделить по смыслу.
-5. В диффе нет секретов, `.env` не закоммичен.
+1. `npm run check` зелёный.
+2. У функций ядра — юнит-тесты, у адаптеров — тесты с подменённым `fetch`.
+3. UI-изменение — скриншоты 375 / 768 / 1440 в `docs/ui/0001/`, без горизонтального скролла.
+4. Архитектурное решение → ADR в `docs/adr/`.
+5. Файл не длиннее 300 строк (с 400 — ошибка). В диффе нет секретов и `.env*`.
 
-## Команда агентов
-| Агент | Роль | Пишет | Ветка |
+## Команда агентов (задача 0001, спека — раздел 5)
+| Агент | Роль | Пишет ТОЛЬКО в | Ветка |
 |---|---|---|---|
-| Gemini (Antigravity) | стратег, ресерчер, аудитор | `docs/research/`, `docs/specs/`, `docs/audits/`, ADR «предложено» | `agent/antigravity/<задача>` |
-| Claude (Claude Code) | главный разработчик, UI-инженер | `src/` (кроме файлов, закреплённых за ChatGPT), юнит-тесты срезов, `docs/ui/`, `AGENTS.md`, конфиги и `check`, принятые ADR | `agent/claude/<задача>` |
-| ChatGPT (Codex) | дебаггер, алгоритмист, QA-лид | `tests/`, `docs/qa/`; логика и алгоритмы — только в файлах, закреплённых за ним в задаче | `agent/chatgpt/<задача>` |
+| Claude (Claude Code) | главный разработчик, UI-инженер | `AGENTS.md`, конфиги, `scripts/`, `src/shared/`, `src/modules/ai_auditor/`, `src/modules/github_ingest/`, `src/cli/`, `src/app/`, `docs/ui/`, `docs/adr/`, `README.md` | `agent/claude/0001-maskgate` |
+| ChatGPT (Codex) | алгоритмист, дебаггер, QA-лид | `src/modules/scanner/`, `src/modules/exploit_lab/`, `tests/`, `docs/qa/` | `agent/chatgpt/0001-maskgate-core`, `agent/chatgpt/qa-0001` |
+| Gemini (Antigravity) | стратег, ресерчер, аудитор | `docs/research/`, `docs/specs/`, `docs/audits/` | `agent/antigravity/0001-maskgate` |
 
 - Читать можно всё; чужие файлы не править — замечание в свой артефакт. В `main` не коммитить; пушить — только по просьбе пользователя.
-- **Размер задачи:** S (баг, мелочь) — исполнитель → `check`; M (фича) — спека → код → QA;
-  L (модуль, проект) — ресёрч + спека → код → QA → аудит. Сомнение — больший размер.
-- **Этапы:** спека `docs/specs/NNNN-<фича>.md` (утверждает пользователь) → ветка `agent/claude/NNNN-<фича>`, `check` зелёный,
-  UI-скриншоты 375/768/1440 в `docs/ui/NNNN/` → QA в ветке `agent/chatgpt/qa-NNNN` от ветки Claude: тест-план, тесты в `tests/`,
-  вердикт → аудит (только L) `docs/audits/NNNN-<фича>.md` → слияние в `main` делает Claude после `pass` и «ок» пользователя.
-  `rework` — возврат на этап; больше двух кругов — решает пользователь.
-- **Баг:** сначала падающий тест в `tests/` и диагноз (`docs/qa/bugs/`). Логика/алгоритмы — правит ChatGPT в закреплённых файлах;
-  UI/архитектура — Claude.
+- Исключение: Claude создал заглушки `index.ts` в `scanner/` и `exploit_lab/` (первая строка `// STUB`); ChatGPT заменяет их целиком.
+- Контракты (`src/shared/contracts/*`) меняет только Claude; нужна правка — баг-репорт в `docs/qa/bugs/` и «Передача».
+- **Этапы (L):** ресёрч и спека → каркас Claude → движки ChatGPT → QA → аудит Gemini → слияние в `main` делает Claude
+  после `pass` и «ок» пользователя. `rework` — возврат на этап; больше двух кругов — решает пользователь.
+- **Баг:** сначала падающий тест в `tests/` и диагноз (`docs/qa/bugs/`). Логика движков — ChatGPT; UI и архитектура — Claude.
 - Шаблоны артефактов — `0000-template.md` в каждой папке `docs/*/`.
 - **Передача:** каждый этап заканчивается блоком (в чате и в конце артефакта):
   ```
@@ -91,13 +86,14 @@ Postgres-фичи в проде → интеграционные тесты че
   ```
 
 ## Процедуры (локальные скиллы)
-- Новый срез — `.claude/skills/add-slice/SKILL.md`.
+- Новая операция в модуле — `.claude/skills/add-slice/SKILL.md`.
 - Новый модуль — `.claude/skills/add-module/SKILL.md`.
 
 ## Чего НЕ делать
-- Не импортировать внутренности чужого модуля — только его публичный интерфейс.
-- Не вызывать время, случайность, IO и БД в `core`.
-- Не ослаблять строгость (`# type: ignore`, `# noqa`, `any`, `eslint-disable`) без комментария «почему» и строки в ADR.
+- Не импортировать внутренности чужого модуля — только его `index.ts`.
+- Не выдавать `SHIP`, `EXPLOIT_PROVEN` или `PATCH_VERIFIED` без настоящей проверки: заглушки всегда дают `BLOCK`.
+- Не писать в код ничего похожего на настоящий ключ одной строкой: примеры собирать из частей.
+- Не снимать лимиты тела, частоты запросов и объёма файлов у `/api/*`.
+- Не ослаблять строгость (`any`, `@ts-expect-error`, `eslint-disable`) без комментария «почему».
 - Не отключать и не обходить проверки `check`, не править их конфиги ради зелёного прогона.
-- Не хардкодить пути к секретам и сами секреты.
 <!-- Сюда — по одному короткому правилу после каждого промаха агента. -->

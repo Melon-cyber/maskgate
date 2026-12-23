@@ -5,7 +5,7 @@ applies the patch, and attacks again.
 
 Built for ForgeHacks December 2026, AI + Cybersecurity track.
 
-> Work in progress. The scanner and the exploit engine are typed stubs right now, so every verdict is `BLOCK`.
+> The lab attacks only MaskGate's own demo app, VibeInvoices, with made-up customers and invoices.
 
 ## How it works
 
@@ -33,3 +33,5 @@ Optional settings are listed in `.env.example`. The app works without any of the
 
 - Web checks read up to 20 files and 200 KB from a public GitHub repository, or 64 KB of pasted code.
 - Submitted code is not stored and is never executed.
+- Package checks send one `HEAD` request per package to npm or PyPI. When a registry does not answer, the package is
+  reported as unchecked, never as invented.

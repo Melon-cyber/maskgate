@@ -19,15 +19,15 @@ src/
     api/_lib/                  deps (env → клиенты, server-only), http (readJson, 64 КиБ), rate-limit, scan, lab
   cli/                         maskgate scan <dir> [--json]
   shared/                      общее без бизнес-логики; модули, app и cli НЕ импортирует
-    contracts/                 Zod-контракты; engines.ts — сигнатуры движков ChatGPT (ADR 0003)
+    contracts/                 Zod-контракты; engines.ts — сигнатуры движков (ADR 0003)
     presets/                   3 примера: Vibe-coded SaaS, Slopsquatted app, Clean app
     file-selection.ts          какие файлы проверять (одни правила для GitHub и CLI)
   modules/<модуль>/            index.ts — ЕДИНСТВЕННЫЙ вход; core/ — чистое ядро; adapters/ — сеть
-    scanner/                   маскировка, детекторы, реестры, вердикт (ChatGPT; сейчас // STUB)
-    exploit_lab/               VibeInvoices и Exploit Runner (ChatGPT; сейчас // STUB)
+    scanner/                   маскировка, детекторы, реестры, вердикт (Claude, ADR 0005)
+    exploit_lab/               VibeInvoices и Exploit Runner, данные вымышленные (Claude, ADR 0005)
     ai_auditor/                план атаки: Gemini или fallback (Claude)
     github_ingest/             чтение публичного репозитория, защита от SSRF (Claude)
-tests/                         сценарные, регрессионные и security-тесты (ChatGPT); юнит-тесты — рядом с кодом
+tests/                         сценарные тесты AC-1…AC-8 на настоящих движках; юнит-тесты — рядом с кодом
 docs/                          specs, research, adr, qa, audits, ui
 ```
 Импорты — через алиас `@/` без расширения; `enum` и `namespace` запрещены.
@@ -63,16 +63,15 @@ npm run cli -- scan . --json # код выхода: 0 SHIP, 1 BLOCK, 2 ошиб�
 ## Команда агентов (задача 0001, спека — раздел 5)
 | Агент | Роль | Пишет ТОЛЬКО в | Ветка |
 |---|---|---|---|
-| Claude (Claude Code) | главный разработчик, UI-инженер | `AGENTS.md`, конфиги, `scripts/`, `src/shared/`, `src/modules/ai_auditor/`, `src/modules/github_ingest/`, `src/cli/`, `src/app/`, `docs/ui/`, `docs/adr/`, `README.md` | `agent/claude/0001-maskgate` |
-| ChatGPT (Codex) | алгоритмист, дебаггер, QA-лид | `src/modules/scanner/`, `src/modules/exploit_lab/`, `tests/`, `docs/qa/` | `agent/chatgpt/0001-maskgate-core`, `agent/chatgpt/qa-0001` |
+| Claude (Claude Code) | главный разработчик, UI-инженер | `AGENTS.md`, конфиги, `scripts/`, `src/`, `tests/`, `docs/ui/`, `docs/adr/`, `README.md` (scanner, exploit_lab и tests — с 2026-12-23, ADR 0005) | `agent/claude/0001-maskgate` |
+| ChatGPT (Codex) | дебаггер, QA-лид | `docs/qa/` (код движков передан Claude, ADR 0005) | `agent/chatgpt/0001-maskgate-core`, `agent/chatgpt/qa-0001` |
 | Gemini (Antigravity) | стратег, ресерчер, аудитор | `docs/research/`, `docs/specs/`, `docs/audits/` | `agent/antigravity/0001-maskgate` |
 
 - Читать можно всё; чужие файлы не править — замечание в свой артефакт. В `main` не коммитить; пушить — только по просьбе пользователя.
-- Исключение: Claude создал заглушки `index.ts` в `scanner/` и `exploit_lab/` (первая строка `// STUB`); ChatGPT заменяет их целиком.
 - Контракты (`src/shared/contracts/*`) меняет только Claude; нужна правка — баг-репорт в `docs/qa/bugs/` и «Передача».
-- **Этапы (L):** ресёрч и спека → каркас Claude → движки ChatGPT → QA → аудит Gemini → слияние в `main` делает Claude
+- **Этапы (L):** ресёрч и спека → каркас и движки Claude → QA → аудит Gemini → слияние в `main` делает Claude
   после `pass` и «ок» пользователя. `rework` — возврат на этап; больше двух кругов — решает пользователь.
-- **Баг:** сначала падающий тест в `tests/` и диагноз (`docs/qa/bugs/`). Логика движков — ChatGPT; UI и архитектура — Claude.
+- **Баг:** сначала падающий тест в `tests/` и диагноз (`docs/qa/bugs/`). Логика движков, UI и архитектура — Claude; диагноз багов — ChatGPT.
 - Шаблоны артефактов — `0000-template.md` в каждой папке `docs/*/`.
 - **Передача:** каждый этап заканчивается блоком (в чате и в конце артефакта):
   ```
@@ -91,7 +90,7 @@ npm run cli -- scan . --json # код выхода: 0 SHIP, 1 BLOCK, 2 ошиб�
 
 ## Чего НЕ делать
 - Не импортировать внутренности чужого модуля — только его `index.ts`.
-- Не выдавать `SHIP`, `EXPLOIT_PROVEN` или `PATCH_VERIFIED` без настоящей проверки: заглушки всегда дают `BLOCK`.
+- Не выдавать `SHIP`, `EXPLOIT_PROVEN` или `PATCH_VERIFIED` без настоящей проверки: движок с `engine: "stub"` всегда даёт `BLOCK`.
 - Не писать в код ничего похожего на настоящий ключ одной строкой: примеры собирать из частей.
 - Не снимать лимиты тела, частоты запросов и объёма файлов у `/api/*`.
 - Не ослаблять строгость (`any`, `@ts-expect-error`, `eslint-disable`) без комментария «почему».

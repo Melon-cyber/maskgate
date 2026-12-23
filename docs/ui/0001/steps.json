@@ -1,13 +1,18 @@
 [
   { "shot": "01-lab" },
   { "click": "Launch AI Attack" },
-  { "waitText": "BLOCK" },
-  { "shot": "02-lab-stub-attack" },
+  { "waitText": "EXPLOIT PROVEN" },
+  { "wait": 800 },
+  { "shot": "02-lab-exploit-proven" },
+  { "click": "Apply Patch" },
+  { "waitText": "PATCH VERIFIED" },
+  { "wait": 800 },
+  { "shot": "03-lab-patch-verified" },
   { "click": "Repo & Code Gate" },
   { "wait": 200 },
-  { "shot": "03-repo" },
+  { "shot": "04-repo" },
   { "click": "Vibe-coded SaaS" },
-  { "waitText": "Received" },
+  { "waitText": "REDACTED_SECRET_1" },
   { "wait": 800 },
-  { "shot": "04-repo-stub-result" }
+  { "shot": "05-repo-block" }
 ]

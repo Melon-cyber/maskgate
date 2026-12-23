@@ -70,15 +70,20 @@ describe("generateJson", () => {
     expect(await generateJson(deps(fake.fetch), request)).toEqual({ ok: false, reason: "empty" });
   });
 
-  it("shares one deadline between all models", async () => {
-    const signals: unknown[] = [];
-    const impl: typeof fetch = (_input, init) => {
-      signals.push(init?.signal);
-      return Promise.resolve(status(429));
+  it("gives up on a hanging first model in time for the next one", async () => {
+    const started = Date.now();
+    const impl: typeof fetch = (input, init) => {
+      if (!urlOf(input).includes("model-a")) return Promise.resolve(ok("{}"));
+      // Перегруженная модель держит соединение, пока его не оборвёт сигнал.
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("timed out", "TimeoutError"));
+        });
+      });
     };
-    await generateJson(deps(impl), request);
-    expect(signals).toHaveLength(2);
-    expect(signals[0]).toBe(signals[1]);
+    const outcome = await generateJson(deps(impl), request);
+    expect(outcome.ok && outcome.model).toBe("model-b");
+    expect(Date.now() - started).toBeLessThan(900);
   });
 
   it("skips thought parts", async () => {

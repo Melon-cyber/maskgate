@@ -102,12 +102,22 @@ async function callModel(
   }
 }
 
+/**
+ * Доля общего срока на одну модель, кроме последней. Замер 2026-12-23: перегруженная основная модель
+ * держала соединение 37 с и лишь потом отвечала 503, съедая весь срок; запасная отвечала за ~1 с.
+ */
+export const PRIMARY_SHARE = 0.5;
+
 export async function generateJson(deps: GeminiDeps, req: GeminiRequest): Promise<GeminiOutcome> {
   // Один срок на все модели: вместе с GitHub и сканером аудит обязан уложиться в 15 с (AC-7).
-  const signal = AbortSignal.timeout(deps.timeoutMs);
+  const overall = AbortSignal.timeout(deps.timeoutMs);
   const tryFrom = async (index: number, last: GeminiFailure): Promise<GeminiOutcome> => {
     const model = deps.models[index];
     if (model === undefined) return { ok: false, reason: last };
+    const isLast = index === deps.models.length - 1;
+    const signal = isLast
+      ? overall
+      : AbortSignal.any([overall, AbortSignal.timeout(Math.round(deps.timeoutMs * PRIMARY_SHARE))]);
     const outcome = await callModel(deps, model, req, signal);
     if (outcome.ok || !RETRYABLE.has(outcome.reason)) return outcome;
     return tryFrom(index + 1, outcome.reason);

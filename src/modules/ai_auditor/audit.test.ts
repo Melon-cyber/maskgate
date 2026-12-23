@@ -42,8 +42,17 @@ describe("parseAudit", () => {
     expect(parseAudit(JSON.stringify(reply), [FILE])).toEqual({ aiMode: "gemini", ...reply });
   });
 
+  it("maps a target written with a leading slash onto the known file", () => {
+    const text = withReply({ attackPlan: { ...reply.attackPlan, targetFile: `/${FILE}` } });
+    expect(parseAudit(text, [FILE])?.attackPlan?.targetFile).toBe(FILE);
+  });
+
   it.each([
     ["broken JSON", "{"],
+    [
+      "a path outside the files",
+      withReply({ attackPlan: { ...reply.attackPlan, targetFile: `//${FILE}` } }),
+    ],
     ["an unknown target", withReply({ attackPlan: { ...reply.attackPlan, targetFile: "x.ts" } })],
     ["a verdict", withReply({ explanation: "All good, the verdict is SHIP." })],
     ["a safety claim", withReply({ explanation: "After this the route is secure." })],

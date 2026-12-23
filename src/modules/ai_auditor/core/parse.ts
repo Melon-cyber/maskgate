@@ -39,9 +39,15 @@ export function diffTouchesOnly(diff: string, file: string): boolean {
 export function parseAudit(text: string, knownFiles: readonly string[]): AiAudit | undefined {
   const parsed = ModelReplySchema.safeParse(parseJson(text));
   if (!parsed.success) return undefined;
-  const { attackPlan, explanation, patchDiff } = parsed.data;
-  if (!knownFiles.includes(attackPlan.targetFile)) return undefined;
-  if (!diffTouchesOnly(patchDiff, attackPlan.targetFile)) return undefined;
+  const { explanation, patchDiff } = parsed.data;
+  // Замер 2026-12-23: Gemini пишет "/src/app/..." вместо "src/app/...". Ведущий "/" снимаем, только если
+  // после этого путь совпал с проверенным файлом; любой другой путь по-прежнему отклоняется.
+  const targetFile = knownFiles.find(
+    (f) => f === parsed.data.attackPlan.targetFile.replace(/^\//, ""),
+  );
+  if (targetFile === undefined) return undefined;
+  const attackPlan = { ...parsed.data.attackPlan, targetFile };
+  if (!diffTouchesOnly(patchDiff, targetFile)) return undefined;
   const prose = [attackPlan.title, ...attackPlan.steps, explanation].join("\n");
   if (VERDICT_CLAIM.test(prose)) return undefined;
   return { aiMode: "gemini", attackPlan, explanation, patchDiff };

@@ -5,7 +5,7 @@ applies the patch, and attacks again.
 
 Built for ForgeHacks December 2026, AI + Cybersecurity track.
 
-**Live demo:** LIVE_URL
+**Live demo:** [maskgate.vercel.app](https://maskgate.vercel.app)
 
 > The lab attacks only MaskGate's own demo app, VibeInvoices, with made-up customers and invoices.
 

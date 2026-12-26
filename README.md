@@ -5,6 +5,8 @@ applies the patch, and attacks again.
 
 Built for ForgeHacks December 2026, AI + Cybersecurity track.
 
+**Live demo:** LIVE_URL
+
 > The lab attacks only MaskGate's own demo app, VibeInvoices, with made-up customers and invoices.
 
 ## How it works
@@ -17,6 +19,51 @@ Built for ForgeHacks December 2026, AI + Cybersecurity track.
    request after the patch.
 
 Code decides the facts and the `SHIP` or `BLOCK` verdict. The model never does.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI["Next.js UI<br/>Live Exploit Lab · Repo & Code Gate"] --> API["/api routes<br/>64 KB body limit, rate limit"]
+  CLI["maskgate scan &lt;dir&gt;"] --> SC
+  API --> GH["github_ingest<br/>owner/repo only, no redirects"]
+  GH --> SC["scanner<br/>mask secrets, npm/PyPI check, RLS/SQL lint"]
+  API --> SC
+  SC -- "masked files + findings" --> AI["ai_auditor<br/>Gemini or template fallback"]
+  API --> LAB["exploit_lab<br/>VibeInvoices demo app"]
+  LAB -- "one real HTTP request" --> SB["/api/sandbox/invoices/[id]"]
+  SC --> GATE["SHIP / BLOCK<br/>decided by code"]
+  LAB --> GATE
+```
+
+The code is a modular monolith. Each module in `src/modules/` exposes one `index.ts`; its `core/` folder is pure
+functions with no network, clock or randomness, and `adapters/` hold the network calls. `dependency-cruiser` enforces
+these boundaries in `npm run check`.
+
+- **scanner** finds secrets and replaces them with `[REDACTED_SECRET_n]`, checks every dependency against npm and PyPI,
+  and lints SQL migrations and routes. Only masked code leaves it.
+- **ai_auditor** asks Gemini for one attack hypothesis and a patch. A second secret check runs before the call. The reply
+  is validated with Zod, and any word about the verdict is thrown away. Without a key or on errors, a template answers.
+- **github_ingest** takes only the owner and repo from a URL and builds every request address itself.
+- **exploit_lab** is a tiny invoice app with made-up tenants. The runner sends Bob's request for Alice's invoice, then
+  the same request against the patched route, and reports exactly what the server answered.
+
+## How it was built
+
+Three AI agents worked on separate folders and branches, handing work over with written briefs
+(`docs/adr/0004`, `0006`):
+
+| Agent | Role | Wrote |
+|---|---|---|
+| Gemini (Antigravity) | research, spec, final audit | `docs/research/`, `docs/specs/`, `docs/audits/` |
+| Claude (Claude Code) | lead developer | `src/`, `tests/`, configs, `docs/adr/`, `docs/ui/` |
+| ChatGPT (Codex) | planned engine author | declined the exploit engine, so Claude took it over (`docs/adr/0005`) |
+
+Every change passed the same gate: `npm run check` (format, strict lint with security rules, strict types, module
+boundaries, file size, 105 tests, dependency audit). The independent audit is in `docs/audits/0001-maskgate-mvp.md`.
+
+![Exploit proven](docs/ui/0001/02-lab-exploit-proven-1440.png)
+![Patch verified](docs/ui/0001/03-lab-patch-verified-1440.png)
 
 ## Run it
 
